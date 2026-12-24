@@ -46,6 +46,23 @@ async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
+
+    if (p === '/api/foodics/webhook' && req.method === 'POST') {
+      if (process.env.FOODICS_WEBHOOK_SECRET && url.searchParams.get('secret') !== process.env.FOODICS_WEBHOOK_SECRET)
+        return send(res, 401, { error: 'unauthorized' });
+      const body = await readBody(req);
+      const ev = body.event || body.type || '';
+      const entity = body.entity || body.order || body.data || {};
+      const number = entity.number != null ? String(entity.number) : (entity.reference ? String(entity.reference).slice(-6) : '');
+      if ((ev === 'order.created' || ev === 'customer.order.created') && number) {
+        prune();
+        if (![...orders.values()].find(o => o.order_no === number && o.status !== 'done')) {
+          const code = crypto.randomBytes(4).toString('hex');
+          orders.set(code, { code, order_no: number, status: 'waiting', created_at: new Date().toISOString(), ready_at: null, rating: null, note: '', subs: [], source: 'foodics' });
+        }
+      }
+      return send(res, 200, { ok: true });
+    }
     if (p === '/api/login' && req.method === 'POST') {
       const { pin } = await readBody(req);
       if (String(pin || '') !== STAFF_PIN) return send(res, 401, { error: 'الرمز غير صحيح' });

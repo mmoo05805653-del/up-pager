@@ -58,6 +58,8 @@ body.alarm{animation:flash .7s infinite}
     <p class="hint" style="margin:0">رقم طلبك</p>
     <div class="big" id="waitNo">—</div>
     <div class="status waiting" id="waitStatus">قيد التحضير…</div>
+    <div class="status" id="waitTimer" style="font-size:34px;color:var(--olive)">00:00</div>
+    <p class="hint" id="timerHint">الوقت المستغرق لطلبك حتى الآن</p>
     <p class="hint" id="waitHint">فعّل التنبيه وبيوصلك إشعار على جوالك أول ما يجهز طلبك، حتى لو قفلت الصفحة.</p>
     <button id="pushBtn">فعّل تنبيه الجوال</button>
     <p class="hint" id="pushHint"></p>
@@ -101,9 +103,11 @@ async function enablePush(code){
 
 if(q.get('c')){
   $('waitCard').classList.remove('hidden');
-  const code=q.get('c');let alarmed=false,stars=0;
-  async function poll(){try{const d=await api('/api/status/'+code);$('waitNo').textContent=d.order_no;
-    if(d.status==='ready'||d.status==='done'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('rateBox').classList.remove('hidden');
+  const code=q.get('c');let alarmed=false,stars=0,createdAt=null,readyAt=null;
+  function fmtDur(ms){const sec=Math.max(0,Math.floor(ms/1000));const m=Math.floor(sec/60),ss=sec%60;return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
+  setInterval(()=>{if(!createdAt)return;const end=readyAt?new Date(readyAt).getTime():Date.now();$('waitTimer').textContent=fmtDur(end-new Date(createdAt).getTime());},1000);
+  async function poll(){try{const d=await api('/api/status/'+code);$('waitNo').textContent=d.order_no;createdAt=d.created_at;readyAt=d.ready_at;
+    if(d.status==='ready'||d.status==='done'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('timerHint').textContent='جهز طلبك في هذا الوقت';$('rateBox').classList.remove('hidden');
       if(!alarmed){alarmed=true;document.body.classList.add('alarm');beep();setTimeout(beep,1200);setTimeout(beep,2400);if(navigator.vibrate)navigator.vibrate([300,150,300,150,600]);
         if(window.Notification&&Notification.permission==='granted')new Notification('طلبك جاهز — UP',{body:'طلب رقم '+d.order_no+' جاهز للاستلام'});
         setTimeout(()=>document.body.classList.remove('alarm'),8000);}}
