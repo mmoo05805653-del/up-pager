@@ -1,1 +1,1 @@
-{"name":"up-pager","version":"1.0.0","private":true,"scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
+{"name":"up-pager","version":"1.0.0","private":true,"scripts":{"start":"node server.js"},"engines":{"node":">=18"},"description":"","main":"server.js","keywords":[],"author":"","license":"ISC","dependencies":{"web-push":"^4.0.0"}}
