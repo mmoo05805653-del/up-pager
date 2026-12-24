@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نداء الطلبات — UP | فرع النسيم</title>
+<style>
+:root{--olive:#213427;--gold:#EDBC78;--paper:#f6f1e7;--card:#fffdf7;--ink:#26332a;--muted:#7a8478;--line:#e3d9c6;--red:#c0392b;--green:#2e7d4f}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--olive);color:var(--gold);text-align:center;padding:18px 12px 14px}
+header .up{font-size:34px;font-weight:900;letter-spacing:2px;line-height:1}
+header .sub{font-size:14px;margin-top:4px;color:#f3e3c2}
+main{max-width:520px;margin:0 auto;padding:16px 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px}
+h2{margin:0 0 12px;font-size:19px}
+input{width:100%;padding:14px;font-size:20px;text-align:center;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:12px}
+button{width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:10px;background:var(--olive);color:var(--gold);cursor:pointer}
+button.ghost{background:#fff;color:var(--olive);border:1px solid var(--line)}
+button:disabled{opacity:.45}
+.big{font-size:84px;font-weight:900;text-align:center;line-height:1.1;color:var(--olive)}
+.status{text-align:center;font-size:22px;font-weight:800;margin:10px 0}
+.waiting{color:var(--muted)}
+.ready{color:var(--green)}
+.hint{text-align:center;color:var(--muted);font-size:14px;line-height:1.7}
+.err{color:var(--red);text-align:center;font-weight:700;min-height:22px}
+.order{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.order .no{font-size:30px;font-weight:900;min-width:64px;text-align:center}
+.order .meta{flex:1;color:var(--muted);font-size:13px;line-height:1.6}
+.order button{width:auto;padding:10px 16px;font-size:15px}
+.order.is-ready{border-color:var(--green);background:#eef7f0}
+.stars{text-align:center;font-size:40px;letter-spacing:6px;cursor:pointer;color:#d8cdb4}
+.stars .on{color:#e8a93c}
+textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:10px 0}
+footer{background:var(--olive);color:var(--gold);text-align:center;padding:12px;font-size:13px;letter-spacing:1px}
+@keyframes flash{0%,100%{background:var(--paper)}50%{background:var(--gold)}}
+body.alarm{animation:flash .7s infinite}
+.qr{text-align:center}.qr img{width:220px;height:220px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><div class="up">UP</div><div class="sub">نداء الطلبات — فرع النسيم</div></header>
+<main>
+
+  <section id="loginCard" class="card hidden">
+    <h2>دخول الكاشير</h2>
+    <input id="pin" type="password" inputmode="numeric" placeholder="رمز الكاشير">
+    <button id="loginBtn">دخول</button>
+    <p class="err" id="loginErr"></p>
+  </section>
+
+  <section id="staffCard" class="card hidden">
+    <h2>لوحة الكاشير — نداء الطلبات</h2>
+    <input id="newNo" inputmode="numeric" placeholder="رقم الطلب الجديد">
+    <button id="addBtn">سجّل الطلب</button>
+    <p class="err" id="staffErr"></p>
+    <div id="orders"></div>
+    <div class="qr">
+      <p class="hint">رمز العميل عند الكاونتر — يمسحه ويدخل رقم طلبه</p>
+      <img id="qrImg" alt="رمز نداء العملاء">
+      <button class="ghost" onclick="window.print()">طباعة الرمز</button>
+    </div>
+  </section>
+
+  <section id="rateCard" class="card hidden">
+    <h2>تقييمات العملاء</h2>
+    <div id="ratings"><p class="hint">ما فيه تقييمات بعد.</p></div>
+  </section>
+</main>
+<footer>Never stop cooking</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'حدث خطأ');return d;}
+$('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=440x440&data='+encodeURIComponent(location.origin+'/');
+async function load(){try{const {orders,ratings}=await api('/api/orders');
+  $('loginCard').classList.add('hidden');$('staffCard').classList.remove('hidden');$('rateCard').classList.remove('hidden');
+  $('orders').innerHTML=orders.length?orders.map(o=>`<div class="order ${o.status==='ready'?'is-ready':''}"><div class="no">${o.order_no}</div><div class="meta">${o.status==='ready'?'جاهز — بانتظار الاستلام':'قيد التحضير'}<br>من ${new Date(o.created_at).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})}</div>${o.status==='waiting'?`<button onclick="act('${o.code}','ready')">جاهز، نادِ العميل</button>`:`<button class="ghost" onclick="act('${o.code}','done')">تم الاستلام</button>`}</div>`).join(''):'<p class="hint">ما فيه طلبات نشطة الحين.</p>';
+  $('ratings').innerHTML=ratings.length?ratings.map(r=>`<div class="order"><div class="no">${r.order_no}</div><div class="meta">${'★'.repeat(r.rating)}${r.note?'<br>'+r.note:''}</div></div>`).join(''):'<p class="hint">ما فيه تقييمات بعد.</p>';
+}catch(e){$('loginCard').classList.remove('hidden');$('staffCard').classList.add('hidden');}}
+window.act=async(code,a)=>{try{await api(`/api/orders/${code}/${a}`,{method:'POST',body:'{}'});load();}catch(e){$('staffErr').textContent=e.message;}};
+$('addBtn').onclick=async()=>{const no=$('newNo').value.trim();if(!no)return;try{await api('/api/orders',{method:'POST',body:JSON.stringify({order_no:no})});$('newNo').value='';$('staffErr').textContent='';load();}catch(e){$('staffErr').textContent=e.message;}};
+$('loginBtn').onclick=async()=>{try{await api('/api/login',{method:'POST',body:JSON.stringify({pin:$('pin').value.trim()})});load();}catch(e){$('loginErr').textContent=e.message;}};
+load();setInterval(load,5000);
+</script>
+</body>
+</html>
