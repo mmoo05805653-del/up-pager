@@ -121,7 +121,7 @@ if(q.get('c')){
         }}
   }catch(e){$('waitStatus').textContent=e.message;}}
   poll();setInterval(poll,2000);
-  $('pushBtn').onclick=()=>{unlockAudio();alarmAudio.loop=true;alarmAudio.volume=0.001;alarmAudio.play().catch(()=>{});if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';alarmAudio.play().then(()=>setTimeout(()=>{alarmAudio.pause();alarmAudio.currentTime=0;},1300)).catch(()=>{});enablePush(code);};
+  $('pushBtn').onclick=()=>{unlockAudio();alarmAudio.src='/silent.mp3';alarmAudio.loop=false;alarmAudio.volume=1;alarmAudio.play().catch(()=>{});setMeta(false);if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';enablePush(code);};
   $('stopBtn').onclick=stopAlarm;
 }else{
   $('joinCard').classList.remove('hidden');
