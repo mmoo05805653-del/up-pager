@@ -75,7 +75,7 @@ const $=id=>document.getElementById(id);
 const q=new URLSearchParams(location.search);
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'حدث خطأ');return d;}
 let audioCtx=null;
-let alarmTimer=null;
+let alarmTimer=null,alarmOn=false;
 function setMeta(ready){if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:ready?'حياك طلبك جاهز':'جاري تحضير طلبك',artist:'UP',artwork:[{src:ready?'/art-ready.png':'/art-prep.png',sizes:'512x512',type:'image/png'}]});}catch(e){}}}
 setMeta(false);
 try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
@@ -85,9 +85,9 @@ const keepAudio=new Audio('/silent.mp3');keepAudio.loop=false;keepAudio.volume=1
 const alarmAudio=new Audio('/alarm.mp3');alarmAudio.loop=true;alarmAudio.volume=1;
 function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
 function beep(){try{unlockAudio();const t=audioCtx.currentTime;[0,.4,.8].forEach(off=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='square';o.frequency.value=1046;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.001,t+off);g.gain.exponentialRampToValueAtTime(.9,t+off+.03);g.gain.exponentialRampToValueAtTime(.001,t+off+.35);o.start(t+off);o.stop(t+off+.37);});}catch(e){}}
-function startAlarm(){stopAlarm();setMeta(true);keepAudio.pause();alarmAudio.src='/alarm.mp3';alarmAudio.loop=true;alarmAudio.volume=0.12;alarmAudio.play().catch(()=>{});let vol=0.12;const ramp=setInterval(()=>{vol=Math.min(1,vol+0.11);alarmAudio.volume=vol;if(vol>=1)clearInterval(ramp);},900);alarmAudio._ramp=ramp;if(navigator.vibrate)navigator.vibrate([400,150,400,150,800]);const b=document.getElementById('stopBtn');if(b)b.classList.remove('hidden');
+function startAlarm(){stopAlarm();alarmOn=true;setMeta(true);keepAudio.pause();alarmAudio.src='/alarm.mp3';alarmAudio.loop=true;alarmAudio.volume=0.12;alarmAudio.play().catch(()=>{});let vol=0.12;const ramp=setInterval(()=>{vol=Math.min(1,vol+0.11);alarmAudio.volume=vol;if(vol>=1)clearInterval(ramp);},900);alarmAudio._ramp=ramp;if(navigator.vibrate)navigator.vibrate([400,150,400,150,800]);const b=document.getElementById('stopBtn');if(b)b.classList.remove('hidden');
   let n=0;alarmTimer=setInterval(()=>{n++;beep();if(navigator.vibrate)navigator.vibrate([400,150,400,150,800]);if(n>=14)stopAlarm();},2200);}
-function stopAlarm(){if(alarmAudio._ramp)clearInterval(alarmAudio._ramp);alarmAudio.pause();if(alarmTimer)clearInterval(alarmTimer);alarmTimer=null;document.body.classList.remove('alarm');const b=document.getElementById('stopBtn');if(b)b.classList.add('hidden');}
+function stopAlarm(){alarmOn=false;if(alarmAudio._ramp)clearInterval(alarmAudio._ramp);alarmAudio.pause();if(alarmTimer)clearInterval(alarmTimer);alarmTimer=null;document.body.classList.remove('alarm');const b=document.getElementById('stopBtn');if(b)b.classList.add('hidden');}
 document.addEventListener('touchstart',unlockAudio,{passive:true});
 document.addEventListener('click',unlockAudio);
 
