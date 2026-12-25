@@ -59,16 +59,17 @@ async function load(){try{const {orders}=await api('/api/orders');
   $('orders').innerHTML=orders.length?orders.map(o=>{
     const called=(o.ring_count||0)>0;
     return `<div class="order ${o.status==='ready'?'is-ready':''}"><div class="no">${o.order_no}</div>
-    <div class="meta">${o.status==='ready'?'تم النداء — بانتظار الاستلام':'قيد التحضير'}<br>من ${new Date(o.created_at).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})} · مستغرق ${Math.max(0,Math.floor((Date.now()-new Date(o.created_at))/60000))} دقيقة</div>
+    <div class="meta">${o.status==='ready'?'تم النداء — بانتظار الاستلام':'قيد التحضير'}<br>${new Date(o.created_at).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})}<br>مستغرق <span class="elapsed" data-created="${o.created_at}">00:00</span></div>
     <span class="btns">
       <button class="${called?'call2':''}" onclick="callOrder('${o.code}',${called})">${called?'نداء ثاني':'نداء'}</button>
       <button class="done" onclick="doneOrder('${o.code}')">تم التسليم</button>
-    </span></div>`;}).join(''):'<p class="hint">ما فيه طلبات نشطة الحين.</p>';
+    </span></div>`;}).join(''):'<p class="hint">ما فيه طلبات نشطة الحين.</p>';tick();
 }catch(e){$('loginCard').classList.remove('hidden');$('boardCard').classList.add('hidden');}}
 window.callOrder=async(code,called)=>{try{await api('/api/orders/'+code+'/'+(called?'recall':'ready'),{method:'POST',body:'{}'});load();}catch(e){$('boardErr').textContent=e.message;}};
 window.doneOrder=async(code)=>{try{await api('/api/orders/'+code+'/done',{method:'POST',body:'{}'});load();}catch(e){$('boardErr').textContent=e.message;}};
 $('loginBtn').onclick=async()=>{try{await api('/api/login',{method:'POST',body:JSON.stringify({pin:$('pin').value.trim()})});load();}catch(e){$('loginErr').textContent=e.message;}};
-load();setInterval(load,3000);
+function tick(){document.querySelectorAll('.elapsed').forEach(el=>{const sec=Math.max(0,Math.floor((Date.now()-new Date(el.dataset.created))/1000));el.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');});}
+load();setInterval(load,3000);setInterval(tick,1000);
 document.addEventListener('click',async()=>{try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}catch(e){}},{once:true});
 </script>
 </body>
