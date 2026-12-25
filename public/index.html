@@ -61,7 +61,8 @@ body.alarm{animation:flash .7s infinite}
     <div class="status" id="waitTimer" style="font-size:34px;color:var(--olive)">00:00</div>
     <p class="hint" id="timerHint">الوقت المستغرق لطلبك حتى الآن</p>
     <p class="hint" id="waitHint">فعّل التنبيه وبيوصلك إشعار على جوالك أول ما يجهز طلبك، حتى لو قفلت الصفحة.</p>
-    <button id="pushBtn">فعّل تنبيه الجوال</button>
+    <button id="pushBtn" style="font-size:19px;padding:16px">اضغط هنا لتفعيل الصوت والتنبيه</button>
+    <button id="stopBtn" class="hidden" style="background:var(--red,#c0392b);color:#fff;margin-top:10px">إيقاف الصوت</button>
     <p class="hint" id="pushHint"></p>
   </section>
 
@@ -73,7 +74,14 @@ const $=id=>document.getElementById(id);
 const q=new URLSearchParams(location.search);
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'حدث خطأ');return d;}
 let audioCtx=null;
-function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const t=audioCtx.currentTime;[0,.35,.7].forEach(off=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.001,t+off);g.gain.exponentialRampToValueAtTime(.5,t+off+.05);g.gain.exponentialRampToValueAtTime(.001,t+off+.3);o.start(t+off);o.stop(t+off+.32);});}catch(e){}}
+let alarmTimer=null;
+function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
+function beep(){try{unlockAudio();const t=audioCtx.currentTime;[0,.4,.8].forEach(off=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='square';o.frequency.value=1046;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.001,t+off);g.gain.exponentialRampToValueAtTime(.9,t+off+.03);g.gain.exponentialRampToValueAtTime(.001,t+off+.35);o.start(t+off);o.stop(t+off+.37);});}catch(e){}}
+function startAlarm(){stopAlarm();beep();if(navigator.vibrate)navigator.vibrate([400,150,400,150,800]);const b=document.getElementById('stopBtn');if(b)b.classList.remove('hidden');
+  let n=0;alarmTimer=setInterval(()=>{n++;beep();if(navigator.vibrate)navigator.vibrate([400,150,400,150,800]);if(n>=14)stopAlarm();},2200);}
+function stopAlarm(){if(alarmTimer)clearInterval(alarmTimer);alarmTimer=null;document.body.classList.remove('alarm');const b=document.getElementById('stopBtn');if(b)b.classList.add('hidden');}
+document.addEventListener('touchstart',unlockAudio,{passive:true});
+document.addEventListener('click',unlockAudio);
 
 function b64ToU8(b64){const pad='='.repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
 async function enablePush(code){
@@ -101,12 +109,13 @@ if(q.get('c')){
   setInterval(()=>{if(!createdAt)return;const end=readyAt?new Date(readyAt).getTime():Date.now();$('waitTimer').textContent=fmtDur(end-new Date(createdAt).getTime());},1000);
   async function poll(){try{const d=await api('/api/status/'+code);$('waitNo').textContent=d.order_no;createdAt=d.created_at;readyAt=d.ready_at;
     if(d.status==='ready'||d.status==='done'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('timerHint').textContent='جهز طلبك في هذا الوقت';
-      if((d.ring_count||0)>lastRing){lastRing=d.ring_count||0;document.body.classList.add('alarm');beep();setTimeout(beep,1200);setTimeout(beep,2400);if(navigator.vibrate)navigator.vibrate([300,150,300,150,600]);
+      if((d.ring_count||0)>lastRing){lastRing=d.ring_count||0;document.body.classList.add('alarm');startAlarm();
         if(window.Notification&&Notification.permission==='granted')new Notification('طلبك جاهز — UP',{body:'طلب رقم '+d.order_no+' جاهز للاستلام'});
-        setTimeout(()=>document.body.classList.remove('alarm'),8000);}}
+        }}
   }catch(e){$('waitStatus').textContent=e.message;}}
   poll();setInterval(poll,2000);
-  $('pushBtn').onclick=()=>enablePush(code);
+  $('pushBtn').onclick=()=>{unlockAudio();beep();enablePush(code);};
+  $('stopBtn').onclick=stopAlarm;
 }else{
   $('joinCard').classList.remove('hidden');
   $('joinBtn').onclick=async()=>{beep();if(window.Notification&&Notification.permission==='default')Notification.requestPermission();
