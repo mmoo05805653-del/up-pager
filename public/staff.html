@@ -55,6 +55,12 @@ body.alarm{animation:flash .7s infinite}
     <button id="addBtn">سجّل الطلب</button>
     <p class="err" id="staffErr"></p>
     <div id="orders"></div>
+    <div id="qrModal" class="hidden" style="text-align:center;border:2px solid var(--gold);border-radius:14px;padding:16px;margin:12px 0;background:#fff">
+      <p class="hint" style="margin:0">خلّ العميل يمسح الرمز بجوالـه</p>
+      <div class="big" id="qrNo" style="font-size:54px">—</div>
+      <img id="qrBig" style="width:260px;height:260px" alt="رمز طلب العميل">
+      <button class="ghost" onclick="document.getElementById('qrModal').classList.add('hidden')">إغلاق</button>
+    </div>
     <div class="qr">
       <p class="hint">رمز العميل عند الكاونتر — يمسحه ويدخل رقم طلبه</p>
       <img id="qrImg" alt="رمز نداء العملاء">
@@ -79,7 +85,9 @@ async function load(){try{const {orders,ratings}=await api('/api/orders');
   $('ratings').innerHTML=ratings.length?ratings.map(r=>`<div class="order"><div class="no">${r.order_no}</div><div class="meta">${'★'.repeat(r.rating)}${r.note?'<br>'+r.note:''}</div></div>`).join(''):'<p class="hint">ما فيه تقييمات بعد.</p>';
 }catch(e){$('loginCard').classList.remove('hidden');$('staffCard').classList.add('hidden');}}
 window.act=async(code,a)=>{try{await api(`/api/orders/${code}/${a}`,{method:'POST',body:'{}'});load();}catch(e){$('staffErr').textContent=e.message;}};
-$('addBtn').onclick=async()=>{const no=$('newNo').value.trim();if(!no)return;try{await api('/api/orders',{method:'POST',body:JSON.stringify({order_no:no})});$('newNo').value='';$('staffErr').textContent='';load();}catch(e){$('staffErr').textContent=e.message;}};
+$('addBtn').onclick=async()=>{const no=$('newNo').value.trim();if(!no)return;try{const d=await api('/api/orders',{method:'POST',body:JSON.stringify({order_no:no})});$('newNo').value='';$('staffErr').textContent='';
+  $('qrNo').textContent=d.order_no;$('qrBig').src='https://api.qrserver.com/v1/create-qr-code/?size=520x520&data='+encodeURIComponent(location.origin+'/?c='+d.code);
+  $('qrModal').classList.remove('hidden');load();}catch(e){$('staffErr').textContent=e.message;}};
 $('loginBtn').onclick=async()=>{try{await api('/api/login',{method:'POST',body:JSON.stringify({pin:$('pin').value.trim()})});load();}catch(e){$('loginErr').textContent=e.message;}};
 load();setInterval(load,5000);
 </script>

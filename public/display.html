@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>امسح وتابع طلبك — UP | فرع النسيم</title>
+<style>
+:root{--olive:#213427;--gold:#EDBC78;--paper:#f6f1e7;--card:#fffdf7;--ink:#26332a;--muted:#7a8478;--line:#e3d9c6;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--olive);color:var(--ink);min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:24px 16px;text-align:center}
+.up{color:var(--gold);font-size:44px;font-weight:900;letter-spacing:3px}
+.sub{color:#f3e3c2;font-size:18px;margin:4px 0 20px}
+.card{background:var(--card);border-radius:20px;padding:28px 20px}
+.big{font-size:110px;font-weight:900;line-height:1.05;color:var(--olive)}
+.hint{color:var(--muted);font-size:19px;line-height:1.8}
+input{width:100%;padding:14px;font-size:20px;text-align:center;border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+button{width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:10px;background:var(--olive);color:var(--gold);cursor:pointer}
+.err{color:var(--red);font-weight:700;min-height:24px}
+.hidden{display:none}
+#qr{width:min(72vw,420px);height:min(72vw,420px)}
+</style>
+</head>
+<body>
+<main>
+  <div class="up">UP</div>
+  <div class="sub">فرع النسيم</div>
+  <section id="loginCard" class="card hidden">
+    <p class="hint">شاشة العميل — دخول الكاشير مرة واحدة</p>
+    <input id="pin" type="password" inputmode="numeric" placeholder="رمز الكاشير">
+    <button id="loginBtn">تشغيل الشاشة</button>
+    <p class="err" id="loginErr"></p>
+  </section>
+  <section id="showCard" class="card hidden">
+    <p class="hint" style="margin:0">امسح الرمز بجوالك وتابع طلبك، وبيطنطن عندك أول ما يجهز</p>
+    <div class="big" id="orderNo">—</div>
+    <img id="qr" alt="رمز متابعة الطلب">
+    <p class="hint" id="waitHint"></p>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'حدث خطأ');return d;}
+let shownCode='';
+async function load(){
+  try{
+    const d=await api('/api/latest');
+    $('loginCard').classList.add('hidden');$('showCard').classList.remove('hidden');
+    if(!d.code){$('orderNo').textContent='—';$('qr').style.display='none';$('waitHint').textContent='بانتظار أول طلب…';shownCode='';return;}
+    if(d.code!==shownCode){
+      shownCode=d.code;
+      $('orderNo').textContent=d.order_no;
+      $('qr').style.display='inline-block';
+      $('qr').src='https://api.qrserver.com/v1/create-qr-code/?size=840x840&data='+encodeURIComponent(location.origin+'/?c='+d.code);
+    }
+    $('waitHint').textContent=d.status==='ready'?'طلبك جاهز':'رقم فاتورتك '+d.order_no;
+  }catch(e){$('loginCard').classList.remove('hidden');$('showCard').classList.add('hidden');}
+}
+$('loginBtn').onclick=async()=>{try{await api('/api/login',{method:'POST',body:JSON.stringify({pin:$('pin').value.trim()})});load();}catch(e){$('loginErr').textContent=e.message;}};
+load();setInterval(load,2000);
+</script>
+</body>
+</html>

@@ -78,6 +78,13 @@ async function handler(req, res) {
         ratings: rows.filter(o => o.rating).slice(0, 20).map(o => ({ order_no: o.order_no, rating: o.rating, note: o.note || '' })),
       });
     }
+    if (p === '/api/latest' && req.method === 'GET') {
+      if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
+      prune();
+      const rows = [...orders.values()].filter(o => o.status !== 'done').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      const o = rows[0];
+      return send(res, 200, o ? { code: o.code, order_no: o.order_no, status: o.status, created_at: o.created_at } : { code: null });
+    }
     if (p === '/api/orders' && req.method === 'POST') {
       if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
       const { order_no } = await readBody(req);
