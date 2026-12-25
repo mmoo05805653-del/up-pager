@@ -108,7 +108,8 @@ if(q.get('c')){
   function fmtDur(ms){const sec=Math.max(0,Math.floor(ms/1000));const m=Math.floor(sec/60),ss=sec%60;return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
   setInterval(()=>{if(!createdAt)return;const end=readyAt?new Date(readyAt).getTime():Date.now();$('waitTimer').textContent=fmtDur(end-new Date(createdAt).getTime());},1000);
   async function poll(){try{const d=await api('/api/status/'+code);$('waitNo').textContent=d.order_no;createdAt=d.created_at;readyAt=d.ready_at;
-    if(d.status==='ready'||d.status==='done'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('timerHint').textContent='جهز طلبك في هذا الوقت';
+    if(d.status==='done'){const st=$('waitStatus');st.textContent='هنا وعافية';st.className='status ready';$('waitHint').textContent='شكرًا لزيارتكم، نورتونا في UP فرع النسيم، ونشوفكم قريب';$('timerHint').textContent='جهز طلبك في هذا الوقت';stopAlarm();$('pushBtn').classList.add('hidden');$('pushHint').textContent='';}
+    else if(d.status==='ready'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('timerHint').textContent='جهز طلبك في هذا الوقت';
       if((d.ring_count||0)>lastRing){lastRing=d.ring_count||0;document.body.classList.add('alarm');startAlarm();
         if(window.Notification&&Notification.permission==='granted')new Notification('طلبك جاهز — UP',{body:'طلب رقم '+d.order_no+' جاهز للاستلام'});
         }}
