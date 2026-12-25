@@ -63,13 +63,6 @@ body.alarm{animation:flash .7s infinite}
     <p class="hint" id="waitHint">فعّل التنبيه وبيوصلك إشعار على جوالك أول ما يجهز طلبك، حتى لو قفلت الصفحة.</p>
     <button id="pushBtn">فعّل تنبيه الجوال</button>
     <p class="hint" id="pushHint"></p>
-    <div id="rateBox" class="hidden">
-      <p class="hint">كيف كانت تجربتك؟</p>
-      <div class="stars" id="stars"><span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span></div>
-      <textarea id="rateNote" rows="2" placeholder="ملاحظة للفرع (اختياري)"></textarea>
-      <button id="rateBtn">أرسل التقييم</button>
-      <p class="hint" id="rateDone"></p>
-    </div>
   </section>
 
   </main>
@@ -107,15 +100,13 @@ if(q.get('c')){
   function fmtDur(ms){const sec=Math.max(0,Math.floor(ms/1000));const m=Math.floor(sec/60),ss=sec%60;return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
   setInterval(()=>{if(!createdAt)return;const end=readyAt?new Date(readyAt).getTime():Date.now();$('waitTimer').textContent=fmtDur(end-new Date(createdAt).getTime());},1000);
   async function poll(){try{const d=await api('/api/status/'+code);$('waitNo').textContent=d.order_no;createdAt=d.created_at;readyAt=d.ready_at;
-    if(d.status==='ready'||d.status==='done'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('timerHint').textContent='جهز طلبك في هذا الوقت';$('rateBox').classList.remove('hidden');
+    if(d.status==='ready'||d.status==='done'){const st=$('waitStatus');st.textContent='طلبك جاهز، تفضّل للاستلام';st.className='status ready';$('waitHint').textContent='';$('timerHint').textContent='جهز طلبك في هذا الوقت';
       if((d.ring_count||0)>lastRing){lastRing=d.ring_count||0;document.body.classList.add('alarm');beep();setTimeout(beep,1200);setTimeout(beep,2400);if(navigator.vibrate)navigator.vibrate([300,150,300,150,600]);
         if(window.Notification&&Notification.permission==='granted')new Notification('طلبك جاهز — UP',{body:'طلب رقم '+d.order_no+' جاهز للاستلام'});
         setTimeout(()=>document.body.classList.remove('alarm'),8000);}}
   }catch(e){$('waitStatus').textContent=e.message;}}
   poll();setInterval(poll,2000);
   $('pushBtn').onclick=()=>enablePush(code);
-  $('stars').onclick=e=>{const v=+e.target.dataset.v;if(!v)return;stars=v;[...$('stars').children].forEach(x=>x.classList.toggle('on',+x.dataset.v<=v));};
-  $('rateBtn').onclick=async()=>{if(!stars){$('rateDone').textContent='اختر عدد النجوم أولًا.';return;}try{await api('/api/rate/'+code,{method:'POST',body:JSON.stringify({rating:stars,note:$('rateNote').value})});$('rateDone').textContent='شكرًا لك، وصلنا تقييمك.';$('rateBtn').disabled=true;}catch(e){$('rateDone').textContent=e.message;}};
 }else{
   $('joinCard').classList.remove('hidden');
   $('joinBtn').onclick=async()=>{beep();if(window.Notification&&Notification.permission==='default')Notification.requestPermission();
