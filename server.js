@@ -8,7 +8,8 @@ const VAPID_PUBLIC = process.env.VAPID_PUBLIC || 'BJtQS30XcJQHSlgjy8xWV-FAuOpqNe
 if (process.env.VAPID_PRIVATE) webpush.setVapidDetails('mailto:up-pager@example.com', VAPID_PUBLIC, process.env.VAPID_PRIVATE);
 
 const PORT = process.env.PORT || 3000;
-const STAFF_PIN = process.env.STAFF_PIN || '1234';
+const CASHIER_PIN = process.env.CASHIER_PIN || '2222';
+const DELIVERY_PIN = process.env.DELIVERY_PIN || '1234';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const orders = new Map();
 let displayCode = null; // code -> {code, order_no, status, created_at, ready_at, rating, note}
@@ -25,19 +26,21 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
-function staffToken() {
+function staffToken(role) {
   const exp = Date.now() + 30 * 864e5;
-  const sig = crypto.createHmac('sha256', STAFF_PIN).update(String(exp)).digest('hex');
-  return `${exp}.${sig}`;
+  const sig = crypto.createHmac('sha256', CASHIER_PIN + DELIVERY_PIN).update(role + '.' + exp).digest('hex');
+  return `${role}.${exp}.${sig}`;
 }
-function isStaff(req) {
+function staffRole(req) {
   const cookie = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('staff='));
-  if (!cookie) return false;
-  const [exp, sig] = cookie.slice(6).split('.');
-  if (!exp || Number(exp) < Date.now() || !sig) return false;
-  const expect = crypto.createHmac('sha256', STAFF_PIN).update(exp).digest('hex');
-  return crypto.timingSafeEqual(Buffer.from(sig.padEnd(64, '0').slice(0, 64)), Buffer.from(expect));
+  if (!cookie) return null;
+  const [role, exp, sig] = cookie.slice(6).split('.');
+  if (!['cashier', 'delivery'].includes(role) || !exp || Number(exp) < Date.now() || !sig) return null;
+  const expect = crypto.createHmac('sha256', CASHIER_PIN + DELIVERY_PIN).update(role + '.' + exp).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(sig.padEnd(64, '0').slice(0, 64)), Buffer.from(expect)) ? role : null;
 }
+function isStaff(req) { return !!staffRole(req); }
+function isCashier(req) { return staffRole(req) === 'cashier'; }
 function prune() {
   const cutoff = Date.now() - 12 * 3600e3;
   for (const [code, o] of orders) if (new Date(o.created_at).getTime() < cutoff) orders.delete(code);
@@ -66,16 +69,17 @@ async function handler(req, res) {
     }
     if (p === '/api/login' && req.method === 'POST') {
       const { pin } = await readBody(req);
-      if (String(pin || '') !== STAFF_PIN) return send(res, 401, { error: 'الرمز غير صحيح' });
-      return send(res, 200, { ok: true }, 'application/json; charset=utf-8',
-        { 'Set-Cookie': `staff=${staffToken()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}` });
+      const role = String(pin || '') === CASHIER_PIN ? 'cashier' : String(pin || '') === DELIVERY_PIN ? 'delivery' : null;
+      if (!role) return send(res, 401, { error: 'الرمز غير صحيح' });
+      return send(res, 200, { ok: true, role }, 'application/json; charset=utf-8',
+        { 'Set-Cookie': `staff=${staffToken(role)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}` });
     }
     if (p === '/api/orders' && req.method === 'GET') {
       if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
       prune();
       const rows = [...orders.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       return send(res, 200, {
-        orders: rows.filter(o => o.status !== 'done').map(o => ({ code: o.code, order_no: o.order_no, status: o.status, created_at: o.created_at, ready_at: o.ready_at })),
+        orders: rows.filter(o => o.status !== 'done').map(o => ({ code: o.code, order_no: o.order_no, status: o.status, created_at: o.created_at, ready_at: o.ready_at, ring_count: o.ring_count || 0 })),
         ratings: rows.filter(o => o.rating).slice(0, 20).map(o => ({ order_no: o.order_no, rating: o.rating, note: o.note || '' })),
       });
     }
@@ -87,7 +91,7 @@ async function handler(req, res) {
       return send(res, 200, o ? { code: o.code, order_no: o.order_no, status: o.status, created_at: o.created_at } : { code: null });
     }
     if (p === '/api/orders' && req.method === 'POST') {
-      if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
+      if (!isCashier(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
       const { order_no } = await readBody(req);
       const no = String(order_no || '').trim().slice(0, 12);
       if (!no) return send(res, 400, { error: 'أدخل رقم الطلب' });
@@ -99,12 +103,19 @@ async function handler(req, res) {
       return send(res, 200, { ok: true, code, order_no: no });
     }
     if (p === '/api/display' && req.method === 'POST') {
-      if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
+      if (!isCashier(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
       const body = await readBody(req);
       const o = orders.get(String(body.code || ''));
       if (!o || o.status === 'done') return send(res, 404, { error: 'الطلب غير موجود' });
       displayCode = o.code;
       return send(res, 200, { ok: true, order_no: o.order_no });
+    }
+    const mDel = p.match(/^\/api\/orders\/([a-f0-9]+)$/);
+    if (mDel && req.method === 'DELETE') {
+      if (!isCashier(req)) return send(res, 401, { error: 'حذف الرقم من شاشة الكاشير فقط' });
+      if (!orders.delete(mDel[1])) return send(res, 404, { error: 'الطلب غير موجود' });
+      if (displayCode === mDel[1]) displayCode = null;
+      return send(res, 200, { ok: true });
     }
     const mAct = p.match(/^\/api\/orders\/([a-f0-9]+)\/(ready|done|recall)$/);
     if (mAct && req.method === 'POST') {
