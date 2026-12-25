@@ -10,7 +10,8 @@ if (process.env.VAPID_PRIVATE) webpush.setVapidDetails('mailto:up-pager@example.
 const PORT = process.env.PORT || 3000;
 const STAFF_PIN = process.env.STAFF_PIN || '1234';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const orders = new Map(); // code -> {code, order_no, status, created_at, ready_at, rating, note}
+const orders = new Map();
+let displayCode = null; // code -> {code, order_no, status, created_at, ready_at, rating, note}
 
 function send(res, code, body, type = 'application/json; charset=utf-8', headers = {}) {
   res.writeHead(code, { 'Content-Type': type, ...headers });
@@ -58,7 +59,7 @@ async function handler(req, res) {
         prune();
         if (![...orders.values()].find(o => o.order_no === number && o.status !== 'done')) {
           const code = crypto.randomBytes(4).toString('hex');
-          orders.set(code, { code, order_no: number, status: 'waiting', created_at: new Date().toISOString(), ready_at: null, rating: null, note: '', subs: [], source: 'foodics' });
+          orders.set(code, { code, order_no: number, status: 'waiting', created_at: new Date().toISOString(), ready_at: null, rating: null, note: '', subs: [], ring_count: 0, source: 'foodics' });
         }
       }
       return send(res, 200, { ok: true });
@@ -82,7 +83,7 @@ async function handler(req, res) {
       if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
       prune();
       const rows = [...orders.values()].filter(o => o.status !== 'done').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      const o = rows[0];
+      const o = (displayCode && orders.get(displayCode) && orders.get(displayCode).status !== 'done') ? orders.get(displayCode) : rows[0];
       return send(res, 200, o ? { code: o.code, order_no: o.order_no, status: o.status, created_at: o.created_at } : { code: null });
     }
     if (p === '/api/orders' && req.method === 'POST') {
@@ -94,17 +95,26 @@ async function handler(req, res) {
       const dup = [...orders.values()].find(o => o.order_no === no && o.status !== 'done');
       if (dup) return send(res, 409, { error: 'رقم الطلب مسجل أصلًا ولسه ما استُلم' });
       const code = crypto.randomBytes(4).toString('hex');
-      orders.set(code, { code, order_no: no, status: 'waiting', created_at: new Date().toISOString(), ready_at: null, rating: null, note: '', subs: [] });
+      orders.set(code, { code, order_no: no, status: 'waiting', created_at: new Date().toISOString(), ready_at: null, rating: null, note: '', subs: [], ring_count: 0 });
       return send(res, 200, { ok: true, code, order_no: no });
     }
-    const mAct = p.match(/^\/api\/orders\/([a-f0-9]+)\/(ready|done)$/);
+    if (p === '/api/display' && req.method === 'POST') {
+      if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
+      const body = await readBody(req);
+      const o = orders.get(String(body.code || ''));
+      if (!o || o.status === 'done') return send(res, 404, { error: 'الطلب غير موجود' });
+      displayCode = o.code;
+      return send(res, 200, { ok: true, order_no: o.order_no });
+    }
+    const mAct = p.match(/^\/api\/orders\/([a-f0-9]+)\/(ready|done|recall)$/);
     if (mAct && req.method === 'POST') {
       if (!isStaff(req)) return send(res, 401, { error: 'سجّل دخول الكاشير أولًا' });
       const o = orders.get(mAct[1]);
       if (!o) return send(res, 404, { error: 'الطلب غير موجود' });
-      o.status = mAct[2];
-      if (mAct[2] === 'ready') {
-        o.ready_at = new Date().toISOString();
+      o.status = mAct[2] === 'recall' ? 'ready' : mAct[2];
+      if (mAct[2] === 'ready' || mAct[2] === 'recall') {
+        if (!o.ready_at || mAct[2] === 'ready') o.ready_at = new Date().toISOString();
+        o.ring_count = (o.ring_count || 0) + 1;
         if (process.env.VAPID_PRIVATE) for (const sub of o.subs || []) {
           webpush.sendNotification(sub, JSON.stringify({ title: 'طلبك جاهز — UP النسيم', body: 'طلب رقم ' + o.order_no + ' جاهز للاستلام، تفضّل للكاونتر', url: '/?c=' + o.code })).catch(() => {});
         }
@@ -133,7 +143,7 @@ async function handler(req, res) {
     if (mStatus && req.method === 'GET') {
       const o = orders.get(mStatus[1]);
       if (!o) return send(res, 404, { error: 'الطلب غير موجود' });
-      return send(res, 200, { order_no: o.order_no, status: o.status, created_at: o.created_at, ready_at: o.ready_at });
+      return send(res, 200, { order_no: o.order_no, status: o.status, created_at: o.created_at, ready_at: o.ready_at, ring_count: o.ring_count || 0 });
     }
     const mRate = p.match(/^\/api\/rate\/([a-f0-9]+)$/);
     if (mRate && req.method === 'POST') {
