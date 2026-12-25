@@ -11,8 +11,8 @@ header{background:var(--olive);text-align:center;padding:18px 12px 14px}
 .up{color:var(--gold);font-size:34px;font-weight:900;letter-spacing:3px}
 .sub{color:#f3e3c2;font-size:15px;margin-top:2px}
 main{max-width:1100px;margin:0 auto;padding:16px}
-#orders{display:grid;grid-template-columns:1fr;gap:10px}
-@media (orientation:landscape){#orders{grid-template-columns:1fr 1fr}header{padding:10px}.up{font-size:26px}}
+#orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-items:stretch}
+@media (orientation:landscape){header{padding:10px}.up{font-size:26px}}
 #rotateHint{display:none;text-align:center;color:var(--muted);margin:0 0 12px;font-weight:700}
 @media (orientation:portrait){#rotateHint{display:block}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
@@ -22,12 +22,12 @@ button{width:100%;padding:13px;font-size:16px;font-weight:700;border:0;border-ra
 .err{color:var(--red);font-weight:700;min-height:22px}
 .hint{color:var(--muted)}
 .hidden{display:none}
-.order{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.order{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1px solid var(--line);border-radius:14px;padding:16px 12px;background:#fff;text-align:center;min-height:300px}
 .order.is-ready{border-color:#7fbf8f;background:#eef7f0}
-.no{font-size:40px;font-weight:900;min-width:64px;text-align:center}
-.meta{flex:1;color:var(--muted);font-size:14px;line-height:1.7}
-.btns{display:flex;flex-direction:column;gap:6px;min-width:150px}
-.btns button{padding:11px 10px}
+.no{font-size:56px;font-weight:900;text-align:center;line-height:1.1}
+.meta{flex:1;color:var(--muted);font-size:14px;line-height:1.8;text-align:center}
+.btns{display:flex;flex-direction:column;gap:8px;width:100%}
+.btns button{padding:14px 10px;font-size:17px}
 .call2{background:var(--red);color:#fff}
 .done{background:var(--green);color:var(--greenink)}
 footer{background:var(--olive);color:var(--gold);text-align:center;padding:12px;font-size:13px;letter-spacing:1px}
