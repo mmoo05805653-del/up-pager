@@ -1,5 +1,5 @@
 self.addEventListener('push', e => {
-  let d = { title: 'طلبك جاهز — UP النسيم', body: 'تفضّل للكاونتر لاستلام طلبك', url: '/' };
+  let d = { title: 'طلبك جاهز — UP', body: 'تفضّل للكاونتر لاستلام طلبك', url: '/' };
   try { d = { ...d, ...e.data.json() }; } catch (err) {}
   e.waitUntil(self.registration.showNotification(d.title, {
     body: d.body, icon: '/icon-192.png', badge: '/icon-192.png',

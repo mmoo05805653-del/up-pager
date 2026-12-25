@@ -127,7 +127,7 @@ async function handler(req, res) {
         if (!o.ready_at || mAct[2] === 'ready') o.ready_at = new Date().toISOString();
         o.ring_count = (o.ring_count || 0) + 1;
         if (process.env.VAPID_PRIVATE) for (const sub of o.subs || []) {
-          webpush.sendNotification(sub, JSON.stringify({ title: 'طلبك جاهز — UP النسيم', body: 'طلب رقم ' + o.order_no + ' جاهز للاستلام، تفضّل للكاونتر', url: '/?c=' + o.code })).catch(() => {});
+          webpush.sendNotification(sub, JSON.stringify({ title: 'طلبك جاهز — UP', body: 'طلب رقم ' + o.order_no + ' جاهز للاستلام، تفضّل للكاونتر', url: '/?c=' + o.code })).catch(() => {});
         }
       }
       return send(res, 200, { ok: true });
