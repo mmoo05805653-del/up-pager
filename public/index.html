@@ -78,7 +78,7 @@ let audioCtx=null;
 let alarmTimer=null;
 function setMeta(ready){if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:ready?'حياك طلبك جاهز':'جاري تحضير طلبك',artist:'UP',artwork:[{src:ready?'/art-ready.png':'/art-prep.png',sizes:'512x512',type:'image/png'}]});}catch(e){}}}
 setMeta(false);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&keepAudio.paused&&!alarmOn)keepAudio.play().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&alarmAudio.paused&&!alarmOn){alarmAudio.volume=0.001;alarmAudio.play().catch(()=>{});}});
 const keepAudio=new Audio('/silent.mp3');keepAudio.loop=false;keepAudio.volume=1;
 const alarmAudio=new Audio('/alarm.mp3');alarmAudio.loop=true;alarmAudio.volume=1;
 function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
@@ -121,7 +121,7 @@ if(q.get('c')){
         }}
   }catch(e){$('waitStatus').textContent=e.message;}}
   poll();setInterval(poll,2000);
-  $('pushBtn').onclick=()=>{unlockAudio();keepAudio.play().catch(()=>{});if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';alarmAudio.play().then(()=>setTimeout(()=>{alarmAudio.pause();alarmAudio.currentTime=0;},1300)).catch(()=>{});enablePush(code);};
+  $('pushBtn').onclick=()=>{unlockAudio();alarmAudio.loop=true;alarmAudio.volume=0.001;alarmAudio.play().catch(()=>{});if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';alarmAudio.play().then(()=>setTimeout(()=>{alarmAudio.pause();alarmAudio.currentTime=0;},1300)).catch(()=>{});enablePush(code);};
   $('stopBtn').onclick=stopAlarm;
 }else{
   $('joinCard').classList.remove('hidden');
