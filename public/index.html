@@ -78,6 +78,8 @@ let audioCtx=null;
 let alarmTimer=null;
 function setMeta(ready){if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:ready?'حياك طلبك جاهز':'جاري تحضير طلبك',artist:'UP',artwork:[{src:ready?'/art-ready.png':'/art-prep.png',sizes:'512x512',type:'image/png'}]});}catch(e){}}}
 setMeta(false);
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+alarmAudio.addEventListener('pause',()=>{if(!alarmOn&&!document.hidden)setTimeout(()=>{if(alarmAudio.paused&&!alarmOn)alarmAudio.play().catch(()=>{});},1500);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&alarmAudio.paused&&!alarmOn)alarmAudio.play().catch(()=>{});});
 const keepAudio=new Audio('/silent.mp3');keepAudio.loop=false;keepAudio.volume=1;
 const alarmAudio=new Audio('/alarm.mp3');alarmAudio.loop=true;alarmAudio.volume=1;
